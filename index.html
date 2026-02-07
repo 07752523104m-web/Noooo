@@ -1,0 +1,438 @@
+Put your HTML text here<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>GHOST-PROTOCOL | Secure Link</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-green: #00ff41;
+            --dark-emerald: #020d02;
+            --ios-glass: rgba(15, 25, 15, 0.8);
+            --danger-red: #ff3b30;
+            --text-glow: 0 0 10px rgba(0, 255, 65, 0.5);
+            --safe-area-top: env(safe-area-inset-top);
+        }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0; padding: 0; 
+            font-family: 'SF Mono', 'JetBrains Mono', monospace;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--dark-emerald);
+            background-image: 
+                linear-gradient(rgba(0, 255, 65, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 65, 0.02) 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #fff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* الهيدر المتجاوب */
+        .app-header {
+            padding: calc(15px + var(--safe-area-top)) 20px 15px;
+            background: var(--ios-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            font-weight: bold;
+            color: var(--primary-green);
+            text-shadow: var(--text-glow);
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* لوحة التحكم الرئيسية */
+        .control-center {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-width: 600px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .id-badge {
+            background: rgba(0, 255, 65, 0.05);
+            border: 1px solid var(--primary-green);
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: inset 0 0 15px rgba(0, 255, 65, 0.05);
+        }
+
+        .id-badge:active { transform: scale(0.97); }
+
+        #my-id-text {
+            display: block;
+            font-size: 1.2rem;
+            color: var(--primary-green);
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .glass-input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(0, 255, 65, 0.2);
+            border-radius: 12px;
+            padding: 14px;
+            color: #fff;
+            width: 100%;
+            outline: none;
+            transition: 0.3s;
+            font-size: 16px; /* لمنع تقريب الشاشة في آيفون */
+        }
+
+        .glass-input:focus {
+            border-color: var(--primary-green);
+            background: rgba(0, 255, 65, 0.05);
+        }
+
+        /* منطقة أزرار الاتصال */
+        .call-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-size: 0.9rem;
+        }
+
+        .btn-call { background: var(--primary-green); color: #000; }
+        .btn-hangup { background: var(--danger-red); color: #fff; display: none; }
+        .btn:active { transform: scale(0.9); }
+
+        /* منطقة المحادثة */
+        #chat-stream {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg-bubble {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            position: relative;
+            animation: popIn 0.3s ease-out;
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.9); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .sent {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #005a14, #008f11);
+            color: #fff;
+            border-bottom-right-radius: 4px;
+        }
+
+        .received {
+            align-self: flex-start;
+            background: rgba(40, 40, 45, 0.9);
+            border: 1px solid rgba(0, 255, 65, 0.3);
+            border-bottom-left-radius: 4px;
+        }
+
+        /* بار الإرسال السفلي */
+        .input-bar {
+            padding: 10px 15px calc(15px + env(safe-area-inset-bottom));
+            background: var(--ios-glass);
+            backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .attachment-btn {
+            width: 42px; height: 42px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            border: none; color: var(--primary-green);
+            font-size: 1.2rem;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .send-btn {
+            width: 42px; height: 42px;
+            border-radius: 50%;
+            background: var(--primary-green);
+            border: none; color: #000;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .img-preview {
+            max-width: 200px;
+            border-radius: 10px;
+            margin-top: 8px;
+            border: 1px solid var(--primary-green);
+        }
+
+        /* شريط حالة الاتصال */
+        .pulse {
+            width: 8px; height: 8px;
+            background: var(--primary-green);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--primary-green);
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    </style>
+</head>
+<body>
+
+<header class="app-header">
+    <div class="logo">
+        <div class="pulse"></div>
+        GHOST_SYSTEM_V.2
+    </div>
+    <button onclick="nuke()" style="background: none; border: none; color: var(--danger-red); font-size: 12px; font-weight: bold;">[ PURGE ]</button>
+</header>
+
+<main class="control-center">
+    <div class="id-badge" onclick="copyMyID()">
+        <span style="font-size: 10px; opacity: 0.6; display: block; margin-bottom: 4px;">YOUR ENCRYPTED ID:</span>
+        <span id="my-id-text">CONNECTING...</span>
+    </div>
+
+    <input type="text" id="target-id" class="glass-input" placeholder="أدخل ID الطرف الآخر هنا...">
+    
+    <div style="display: flex; gap: 8px;">
+        <input type="password" id="crypt-key" class="glass-input" placeholder="مفتاح التشفير">
+        <input type="text" id="nick-name" class="glass-input" style="width: 100px;" placeholder="اسمك">
+    </div>
+
+    <div class="call-actions">
+        <button id="call-start" class="btn btn-call" onclick="initiateCall()">
+            <span>📞 اتصال آمن</span>
+        </button>
+        <button id="call-end" class="btn btn-hangup" onclick="hangUp()">
+            <span>🛑 قطع الاتصال</span>
+        </button>
+    </div>
+</main>
+
+<section id="chat-stream">
+    <div style="text-align: center; opacity: 0.3; font-size: 11px; margin-top: 20px;">
+        -- END TO END ENCRYPTED SESSION --
+    </div>
+</section>
+
+<footer class="input-bar">
+    <input type="file" id="file-input" hidden onchange="handleFile()">
+    <button class="attachment-btn" onclick="document.getElementById('file-input').click()">+</button>
+    
+    <input type="text" id="main-input" class="glass-input" placeholder="ارسل بيانات مشفرة...">
+    
+    <button class="send-btn" onclick="pushMsg()">➤</button>
+</footer>
+
+<audio id="audio-output" autoplay></audio>
+
+<script>
+    // ==========================================
+    // 1. التكوين (Firebase)
+    // ==========================================
+    const fbConfig = {
+        apiKey: "AIzaSyAM6KqKIxNRCrTTCkmMnioZiecNMhTqCh8",
+        authDomain: "mhamad100-43f27.firebaseapp.com",
+        databaseURL: "https://mhamad100-43f27-default-rtdb.firebaseio.com",
+        projectId: "mhamad100-43f27",
+        storageBucket: "mhamad100-43f27.firebasestorage.app",
+        messagingSenderId: "977104995970",
+        appId: "1:977104995970:web:7c1a185da196e553ffd69b"
+    };
+    firebase.initializeApp(fbConfig);
+    const db = firebase.database().ref("ghost_ultra_v2");
+
+    let myMediaStream = null;
+    let activeCall = null;
+    let tempImage = "";
+
+    // ==========================================
+    // 2. PeerJS (الاتصال المباشر)
+    // ==========================================
+    const peer = new Peer(null, {
+        config: {'iceServers': [{ urls: 'stun:stun.l.google.com:19302' }]}
+    });
+
+    peer.on('open', id => document.getElementById('my-id-text').innerText = id);
+
+    peer.on('call', call => {
+        if(confirm("🚨 اتصال مشفر قادم.. هل تقبل؟")) {
+            navigator.mediaDevices.getUserMedia({audio: true}).then(stream => {
+                myMediaStream = stream;
+                call.answer(stream);
+                manageStream(call);
+                toggleUI(true);
+            });
+        }
+    });
+
+    function initiateCall() {
+        const tid = document.getElementById('target-id').value;
+        if(!tid) return alert("أدخل ID الهدف!");
+
+        navigator.mediaDevices.getUserMedia({audio: true}).then(stream => {
+            myMediaStream = stream;
+            const call = peer.call(tid, stream);
+            manageStream(call);
+            toggleUI(true);
+        }).catch(() => alert("يجب السماح بالمايكروفون!"));
+    }
+
+    function manageStream(call) {
+        activeCall = call;
+        call.on('stream', remoteStream => {
+            document.getElementById('audio-output').srcObject = remoteStream;
+        });
+        call.on('close', hangUp);
+    }
+
+    function hangUp() {
+        if(activeCall) activeCall.close();
+        if(myMediaStream) myMediaStream.getTracks().forEach(t => t.stop());
+        toggleUI(false);
+        alert("تم قطع الاتصال.");
+    }
+
+    function toggleUI(isCalling) {
+        document.getElementById('call-start').style.display = isCalling ? 'none' : 'flex';
+        document.getElementById('call-end').style.display = isCalling ? 'flex' : 'none';
+    }
+
+    // ==========================================
+    // 3. نظام الرسائل والتشفير
+    // ==========================================
+    function pushMsg() {
+        const key = document.getElementById('crypt-key').value;
+        const msg = document.getElementById('main-input').value;
+        const nick = document.getElementById('nick-name').value || "Agent";
+
+        if(!key) return alert("ضع مفتاح التشفير!");
+        if(!msg && !tempImage) return;
+
+        let content = msg;
+        if(tempImage) content += "::IMG::" + tempImage;
+
+        const crypted = CryptoJS.AES.encrypt(content, key).toString();
+
+        db.push({
+            user: nick,
+            packet: crypted,
+            time: Date.now()
+        });
+
+        document.getElementById('main-input').value = "";
+        tempImage = "";
+    }
+
+    db.limitToLast(30).on('child_added', snap => {
+        const val = snap.val();
+        const key = document.getElementById('crypt-key').value;
+        let finalOutput = "";
+
+        try {
+            if(key) {
+                const bytes = CryptoJS.AES.decrypt(val.packet, key);
+                const raw = bytes.toString(CryptoJS.enc.Utf8);
+                if(raw.includes("::IMG::")) {
+                    const p = raw.split("::IMG::");
+                    finalOutput = `${p[0]}<br><img src="${p[1]}" class="img-preview">`;
+                } else { finalOutput = raw; }
+            } else { finalOutput = "--- LOCKED ---"; }
+        } catch(e) { finalOutput = "DECRYPTION_ERROR"; }
+
+        if(!finalOutput) return;
+
+        const isMe = val.user === (document.getElementById('nick-name').value || "Agent");
+        const div = document.createElement('div');
+        div.className = `msg-bubble ${isMe ? 'sent' : 'received'}`;
+        div.innerHTML = `<span style="font-size:9px; opacity:0.6; display:block;">${val.user}</span>${finalOutput}`;
+        
+        const chat = document.getElementById('chat-stream');
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+
+        // تدمير ذاتي بعد دقيقتين من السيرفر
+        setTimeout(() => snap.ref.remove(), 120000);
+    });
+
+    // معالجة الصور
+    function handleFile() {
+        const file = document.getElementById('file-input').files[0];
+        const reader = new FileReader();
+        reader.onload = e => {
+            const img = new Image();
+            img.onload = () => {
+                const cvs = document.createElement('canvas');
+                const scale = 400 / img.width;
+                cvs.width = 400; cvs.height = img.height * scale;
+                cvs.getContext('2d').drawImage(img, 0, 0, cvs.width, cvs.height);
+                tempImage = cvs.toDataURL('image/jpeg', 0.5);
+                alert("تم تجهيز الصورة للإرسال 📸");
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function copyMyID() {
+        navigator.clipboard.writeText(document.getElementById('my-id-text').innerText);
+        alert("تم نسخ معرفك المشفر!");
+    }
+
+    function nuke() {
+        if(confirm("مسح كامل السجلات؟")) db.remove();
+    }
+</script>
+
+</body>
+</html>
